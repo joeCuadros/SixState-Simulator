@@ -1,0 +1,37 @@
+/* Insignia de estado de conexion. */
+.conexion {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  background: var(--tarjeta);
+  font-size: 0.85rem;
+}
+
+.conexion__punto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--aviso);
+}
+
+.conexion--conectado .conexion__punto {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+}
+
+.conexion--desconectado .conexion__punto {
+  background: var(--peligro);
+}
+
+.conexion--conectando .conexion__punto {
+  animation: parpadeo 1s infinite;
+}
+
+@keyframes parpadeo {
+  50% {
+    opacity: 0.3;
+  }
+}

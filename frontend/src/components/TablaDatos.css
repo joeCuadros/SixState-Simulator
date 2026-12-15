@@ -1,0 +1,36 @@
+/* Tabla de datos con cabecera fija en el contenedor y filas alternadas. */
+.tabla h3 {
+  font-size: 1rem;
+  margin-bottom: 0.7rem;
+}
+
+.tabla__contenedor {
+  overflow: auto;
+  max-height: 340px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla th,
+.tabla td {
+  padding: 0.4rem 0.7rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabla th {
+  position: sticky;
+  top: 0;
+  background: var(--tarjeta-2);
+}
+
+.tabla tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.03);
+}

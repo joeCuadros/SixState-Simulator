@@ -140,7 +140,7 @@ def test_trabajo_interrumpido_se_marca_fallido(datos):
         g._emitir("trabajo_iniciado", {"parametros": {}}) if g.trabajo_id else None
     import os
     os.makedirs(datos, exist_ok=True)
-    with open(os.path.join(datos, "trabajo_20990101_000000_aaaa.jsonl"), "w", encoding="utf-8") as f:
+    with open(os.path.join(datos, "trabajo_20990101_000000_aaaa.json"), "w", encoding="utf-8") as f:
         f.write('{"tipo": "trabajo_iniciado", "trabajo_id": "20990101_000000_aaaa", '
                 '"secuencia": 1, "datos": {"parametros": {}}, "historial": false}\n{"tipo": "tab')
     with TestClient(crear_app(datos)) as c2:

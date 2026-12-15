@@ -1,0 +1,55 @@
+/* Etapas: horizontales en pantallas anchas y verticales en moviles. */
+.etapas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.etapa {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--texto-suave);
+  font-size: 0.9rem;
+}
+
+.etapa__marca {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+}
+
+.etapa--lista {
+  color: var(--texto);
+}
+
+.etapa--lista .etapa__marca {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.etapa--actual {
+  color: var(--texto);
+}
+
+.etapa--actual .etapa__marca {
+  border-color: var(--aviso);
+  animation: pulso 1s infinite;
+}
+
+@keyframes pulso {
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 191, 71, 0.25);
+  }
+}
+
+@media (min-width: 700px) {
+  .etapas {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+}

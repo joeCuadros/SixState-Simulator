@@ -1,0 +1,19 @@
+/* Aviso de error con borde de alerta. */
+.aviso {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--aviso);
+  border-radius: 12px;
+  background: rgba(255, 191, 71, 0.1);
+}
+
+.aviso button {
+  border: 1px solid var(--borde);
+  background: transparent;
+  border-radius: 8px;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}

@@ -1,0 +1,41 @@
+/* Pestanas de ejecuciones con desplazamiento horizontal en pantallas pequenas. */
+.pestanas {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.pestana {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 0.4rem 0.9rem;
+  background: var(--tarjeta);
+  cursor: pointer;
+}
+
+.pestana small {
+  color: var(--texto-suave);
+}
+
+.pestana--activa {
+  border-color: var(--primario);
+  background: var(--tarjeta-2);
+}
+
+.pestana--completado small {
+  color: var(--ok);
+}
+
+.pestana--abortado small,
+.pestana--fallido small {
+  color: var(--peligro);
+}
+
+.pestana--ejecutando small {
+  color: var(--aviso);
+}

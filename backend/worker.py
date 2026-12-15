@@ -8,7 +8,7 @@ Reglas:
       en memoria y se agrega a un archivo JSON lineas, y luego se entrega al
       callback 'al_emitir' (que lo reenvia a los WebSockets).
 
-Formato de persistencia (justificacion): un archivo .jsonl por trabajo, una linea
+Formato de persistencia (justificacion): un archivo .json por trabajo, una linea
 JSON por evento, escrito en modo append y con flush por linea. Los eventos
 contienen tablas anidadas que un CSV plano no puede representar sin perder
 estructura, y el modo append evita reescribir el archivo y resiste cortes de
@@ -172,11 +172,11 @@ class GestorTrabajos:
         self._al_emitir(evento)
 
     def _ruta(self, trabajo_id: Optional[str]) -> str:
-        return os.path.join(self.directorio, f"trabajo_{trabajo_id}.jsonl")
+        return os.path.join(self.directorio, f"trabajo_{trabajo_id}.json")
 
     def _archivos(self) -> List[str]:
         nombres = [n for n in os.listdir(self.directorio)
-                   if n.startswith("trabajo_") and n.endswith(".jsonl")]
+                   if n.startswith("trabajo_") and n.endswith(".json")]
         return sorted(nombres)  # el id empieza con fecha: orden alfabetico = cronologico
 
     def _podar(self) -> None:

@@ -39,4 +39,4 @@ runtime/
 .idea/
 .DS_Store
 Thumbs.db
-*:Zone.Identifier
+datos_backend/

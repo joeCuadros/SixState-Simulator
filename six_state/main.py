@@ -1,0 +1,30 @@
+"""
+Mini ejemplo del protocolo Six-State.
+
+Ejecutar desde la carpeta que contiene six_state/ o desde dentro de ella:
+    python main.py
+Corre dos sesiones con la simulacion "fake": canal limpio y canal con Eve.
+"""
+
+import os
+import sys
+
+# Permite ejecutar este archivo directamente sin instalar el paquete.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from six_state.config import OperacionesCuanticas  # noqa: E402
+from six_state.sixstate import SixState  # noqa: E402
+
+
+def main() -> None:
+    OperacionesCuanticas.configurar(modo="fake")  # cambiar a "real" para usar Qiskit
+
+    print("=== Sesion 1: canal sin espia ===")
+    SixState(n_qubits=300, semilla=7).ejecutar(mensaje="Hola")
+
+    print("\n=== Sesion 2: Eve intercepta todos los qubits ===")
+    SixState(n_qubits=300, con_eve=True, semilla=7).ejecutar(mensaje="Hola")
+
+
+if __name__ == "__main__":
+    main()

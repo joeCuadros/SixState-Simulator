@@ -1,18 +1,19 @@
 """
 Configuracion y operaciones cuanticas del protocolo Six-State.
 
-Este modulo centraliza todo lo que toca "fisica cuantica": preparar un qubit en
-una de las seis polarizaciones (tres bases x dos valores) y medirlo en una base.
-El resto del paquete (Alice, Bob, Eve, SixState) solo llama a esta clase y nunca
-sabe si por debajo hay una simulacion simple o un circuito de Qiskit.
+Toda la fisica cuantica pasa por Qiskit: cada qubit se prepara con un circuito
+(compuertas X, H, S) y se mide con otro circuito (cambio de base + medicion)
+ejecutado en un backend. No existe ninguna simulacion casera.
 
-La configuracion no vive en variables globales de archivo: se lee del archivo
-.env de la raiz del repositorio (ver entorno.py y .env.example):
-    SIXSTATE_MODO=fake: simulacion estadistica propia, sin dependencias (por defecto).
-    SIXSTATE_MODO=real: circuitos de Qiskit, ejecutados en el backend elegido con
-        SIXSTATE_BACKEND: "aer" (simulador ideal), "fake:<Clase>" (modelo de ruido
-        de un backend fake de la libreria, p. ej. fake:FakeManilaV2) o "ibm:<nombre>"
-        (hardware de IBM con SIXSTATE_IBM_TOKEN; implementado, sin probar).
+La configuracion se lee del archivo .env de la raiz del repositorio (ver
+entorno.py y .env.example), sin variables globales por archivo:
+    SIXSTATE_MODO=fake  Backend simulado por la libreria. SIXSTATE_BACKEND elige:
+                        "aer" (simulador ideal, sin ruido) o el nombre de una clase
+                        fake de qiskit-ibm-runtime, p. ej. FakeManilaV2 (simulador
+                        Aer con el modelo de ruido de ese dispositivo).
+    SIXSTATE_MODO=real  Hardware de IBM. Requiere SIXSTATE_IBM_TOKEN y
+                        SIXSTATE_BACKEND con el nombre del dispositivo
+                        (implementado, sin probar).
 Tambien se puede cambiar por codigo con OperacionesCuanticas.configurar(...).
 
 Bases del protocolo Six-State (los 6 estados son los ejes de la esfera de Bloch):
@@ -25,6 +26,8 @@ import random
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
+from qiskit import QuantumCircuit, transpile
+
 from .entorno import leer_configuracion
 
 BASES = ("Z", "X", "Y")
@@ -36,24 +39,23 @@ class Qubit:
     """
     Qubit en transito por el canal cuantico.
 
-    base y bit describen el estado con el que fue preparado. En modo "real" se
-    guarda ademas el circuito de Qiskit que lo prepara; en modo "fake" circuito
-    es None y la informacion de (base, bit) es suficiente para simular.
+    circuito es el circuito de Qiskit que lo prepara. base y bit documentan el
+    estado de preparacion (solo informativos: la medicion usa el circuito).
     """
 
     base: str
     bit: int
-    circuito: Optional[Any] = None
+    circuito: QuantumCircuit
 
 
 class OperacionesCuanticas:
-    """Fachada unica de operaciones cuanticas; delega en el modo global activo."""
+    """Fachada unica de operaciones cuanticas, siempre sobre Qiskit."""
 
     _rng: random.Random = random.Random()
-    _backend: Any = None          # backend de Qiskit usado en modo "real"
     _modo: Optional[str] = None   # None hasta cargar la configuracion del entorno
-    _backend_spec: str = "aer"
+    _backend_nombre: str = "FakeManilaV2"
     _ibm_token: str = ""
+    _backend: Any = None          # backend ya construido (cache)
     _shots: int = 1               # cada qubit se mide una sola vez (no se puede clonar)
 
     # ------------------------------------------------------------------
@@ -66,7 +68,7 @@ class OperacionesCuanticas:
             conf = leer_configuracion()
             cls._validar_modo(conf.modo)
             cls._modo = conf.modo
-            cls._backend_spec = conf.backend
+            cls._backend_nombre = conf.backend
             cls._ibm_token = conf.ibm_token
             if conf.semilla is not None:
                 cls._rng = random.Random(conf.semilla)
@@ -83,12 +85,14 @@ class OperacionesCuanticas:
         Cambia la configuracion por codigo (tiene prioridad sobre el .env).
 
         modo:    "fake" o "real". Si es None se conserva el actual.
-        backend: objeto backend de Qiskit para el modo real.
+        backend: objeto backend de Qiskit ya construido, o None para no cambiarlo.
         semilla: reinicia el generador aleatorio para obtener resultados repetibles.
         """
         cls._cargar_entorno()
         if modo is not None:
             cls._validar_modo(modo)
+            if modo != cls._modo:
+                cls._backend = None
             cls._modo = modo
         if backend is not None:
             cls._backend = backend
@@ -109,13 +113,60 @@ class OperacionesCuanticas:
         return cls._modo
 
     @classmethod
+    def backend_nombre(cls) -> str:
+        """Nombre del backend configurado (aer, clase fake o dispositivo IBM)."""
+        cls._cargar_entorno()
+        return cls._backend_nombre
+
+    @classmethod
     def rng(cls) -> random.Random:
-        """Generador aleatorio compartido por el modo fake y por el ruido de canal."""
+        """Generador aleatorio usado para las semillas de Qiskit y el ruido de canal."""
         return cls._rng
+
+    @classmethod
+    def _obtener_backend(cls):
+        """Construye (una sola vez) el backend segun modo y nombre configurados."""
+        cls._cargar_entorno()
+        if cls._backend is not None:
+            return cls._backend
+        nombre = cls._backend_nombre
+        if cls._modo == "fake":
+            from qiskit_aer import AerSimulator
+            if nombre.lower() == "aer":
+                cls._backend = AerSimulator()
+            else:
+                from qiskit_ibm_runtime import fake_provider
+                if not hasattr(fake_provider, nombre):
+                    raise ValueError(f"Backend fake desconocido: '{nombre}'.")
+                cls._backend = AerSimulator.from_backend(getattr(fake_provider, nombre)())
+        else:
+            if not cls._ibm_token:
+                raise ValueError("Modo real: falta SIXSTATE_IBM_TOKEN en el .env.")
+            if not nombre or nombre.lower() == "aer" or nombre.startswith("Fake"):
+                raise ValueError("Modo real: SIXSTATE_BACKEND debe ser el nombre de un "
+                                 "dispositivo de IBM.")
+            from qiskit_ibm_runtime import QiskitRuntimeService
+            servicio = QiskitRuntimeService(channel="ibm_quantum_platform",
+                                            token=cls._ibm_token)
+            cls._backend = servicio.backend(nombre)
+        return cls._backend
 
     # ------------------------------------------------------------------
     # Preparacion
     # ------------------------------------------------------------------
+    @staticmethod
+    def _circuito_preparacion(bit: int, base: str) -> QuantumCircuit:
+        """Circuito de 1 qubit que deja el estado correspondiente a (bit, base)."""
+        qc = QuantumCircuit(1, 1)
+        if bit == 1:
+            qc.x(0)          # |0> -> |1>
+        if base == "X":
+            qc.h(0)          # |0>,|1> -> |+>,|->
+        elif base == "Y":
+            qc.h(0)
+            qc.s(0)          # |+>,|-> -> |+i>,|-i>
+        return qc
+
     @classmethod
     def preparar(cls, bit: int, base: str) -> Qubit:
         """Prepara un qubit con el valor 'bit' codificado en la base 'base'."""
@@ -123,9 +174,7 @@ class OperacionesCuanticas:
             raise ValueError(f"Base invalida '{base}'.")
         if bit not in (0, 1):
             raise ValueError("El bit debe ser 0 o 1.")
-        if cls.modo() == "real":
-            return Qubit(base, bit, cls._circuito_preparacion(bit, base))
-        return Qubit(base, bit)
+        return Qubit(base, bit, cls._circuito_preparacion(bit, base))
 
     @classmethod
     def preparar_lote(cls, bits: List[int], bases: List[str]) -> List[Qubit]:
@@ -142,34 +191,58 @@ class OperacionesCuanticas:
         """
         Mide cada qubit en la base indicada y devuelve los bits obtenidos.
 
-        La medicion es destructiva: tras medir, el qubit original deja de ser
-        util. Si se mide en la misma base de preparacion el resultado es
-        determinista; en otra base es 0 o 1 con probabilidad 1/2.
+        Cada circuito agrega el cambio de base (H para X; Sdg y H para Y) y la
+        medicion en Z, y se ejecuta con un solo tiro. Si se mide en la base de
+        preparacion el resultado es determinista (salvo ruido del backend); en
+        otra base es 0 o 1 con probabilidad 1/2.
         """
         if len(qubits) != len(bases):
             raise ValueError("qubits y bases deben tener la misma longitud.")
-        if cls.modo() == "real":
-            return cls._medir_real(qubits, bases)
-        return [cls._medir_fake(q, b) for q, b in zip(qubits, bases)]
+        if not qubits:
+            return []
+        circuitos = []
+        for q, base in zip(qubits, bases):
+            if base not in BASES:
+                raise ValueError(f"Base invalida '{base}'.")
+            qc = q.circuito.copy()
+            if base == "X":
+                qc.h(0)
+            elif base == "Y":
+                qc.sdg(0)
+                qc.h(0)
+            qc.measure(0, 0)
+            circuitos.append(qc)
+        return cls._ejecutar(circuitos)
 
     @classmethod
-    def _medir_fake(cls, qubit: Qubit, base: str) -> int:
-        """Simulacion estadistica: misma base devuelve el bit, otra base es azar."""
-        if base not in BASES:
-            raise ValueError(f"Base invalida '{base}'.")
-        if qubit.base == base:
-            return qubit.bit
-        return cls._rng.randint(0, 1)
+    def _ejecutar(cls, circuitos: List[QuantumCircuit]) -> List[int]:
+        """Ejecuta un tiro por circuito en el backend y devuelve los bits medidos."""
+        backend = cls._obtener_backend()
+        if cls._modo == "real":
+            # Hardware de IBM: primitivo Sampler (sin probar).
+            from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
+            from qiskit_ibm_runtime import SamplerV2
+            pm = generate_preset_pass_manager(backend=backend, optimization_level=1)
+            res = SamplerV2(mode=backend).run(pm.run(circuitos), shots=cls._shots).result()
+            return [int(max(r.data.c.get_counts(), key=r.data.c.get_counts().get)) for r in res]
+        trabajo = backend.run(transpile(circuitos, backend), shots=cls._shots,
+                              seed_simulator=cls._rng.randint(0, 2**31 - 1))
+        resultado = trabajo.result()
+        bits = []
+        for i in range(len(circuitos)):
+            cuentas = resultado.get_counts(i)
+            bits.append(int(max(cuentas, key=cuentas.get)))
+        return bits
 
     # ------------------------------------------------------------------
-    # Ruido del canal
+    # Ruido adicional del canal
     # ------------------------------------------------------------------
     @classmethod
     def aplicar_ruido(cls, qubits: List[Qubit], probabilidad: float) -> List[Qubit]:
         """
-        Canal despolarizante simplificado: con la probabilidad dada, cada qubit
-        es reemplazado por un estado aleatorio (base y bit al azar). Genera
-        errores observables en el QBER aun sin espia.
+        Ruido de canal opcional (parametro 'ruido' de SixState), independiente del
+        ruido del backend: con la probabilidad dada, el qubit se reemplaza por un
+        qubit nuevo preparado (con circuitos Qiskit) en un estado aleatorio.
         """
         if not 0.0 <= probabilidad <= 1.0:
             raise ValueError("La probabilidad de ruido debe estar entre 0 y 1.")
@@ -181,90 +254,3 @@ class OperacionesCuanticas:
                 q = cls.preparar(cls._rng.randint(0, 1), cls._rng.choice(BASES))
             resultado.append(q)
         return resultado
-
-    # ------------------------------------------------------------------
-    # Modo real (Qiskit)
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _circuito_preparacion(bit: int, base: str):
-        """Circuito de 1 qubit que deja el estado correspondiente a (bit, base)."""
-        from qiskit import QuantumCircuit  # importacion diferida: solo modo real
-
-        qc = QuantumCircuit(1, 1)
-        if bit == 1:
-            qc.x(0)          # |0> -> |1>
-        if base == "X":
-            qc.h(0)          # |0>,|1> -> |+>,|->
-        elif base == "Y":
-            qc.h(0)
-            qc.s(0)          # |+>,|-> -> |+i>,|-i>
-        return qc
-
-    @classmethod
-    def _obtener_backend(cls):
-        """
-        Devuelve el backend de Qiskit segun la configuracion:
-        "aer" simulador ideal; "fake:<Clase>" simulador Aer con el modelo de ruido
-        del backend fake de la libreria; "ibm:<nombre>" hardware de IBM.
-        """
-        if cls._backend is not None:
-            return cls._backend
-        tipo, _, nombre = cls._backend_spec.partition(":")
-        if tipo == "aer":
-            from qiskit_aer import AerSimulator
-            cls._backend = AerSimulator()
-        elif tipo == "fake":
-            from qiskit_aer import AerSimulator
-            from qiskit_ibm_runtime import fake_provider
-            cls._backend = AerSimulator.from_backend(getattr(fake_provider, nombre)())
-        elif tipo == "ibm":
-            from qiskit_ibm_runtime import QiskitRuntimeService
-            servicio = QiskitRuntimeService(channel="ibm_quantum_platform",
-                                            token=cls._ibm_token or None)
-            cls._backend = servicio.backend(nombre)
-        else:
-            raise ValueError(f"SIXSTATE_BACKEND invalido: '{cls._backend_spec}'.")
-        return cls._backend
-
-    @classmethod
-    def _ejecutar_circuitos(cls, circuitos: list) -> list:
-        """Ejecuta un tiro por circuito y devuelve los bits medidos."""
-        backend = cls._obtener_backend()
-        if cls._backend_spec.startswith("ibm:") and cls._backend is backend:
-            # Hardware de IBM: se usa el primitivo Sampler (sin probar).
-            from qiskit.transpiler.preset_passmanagers import generate_preset_pass_manager
-            from qiskit_ibm_runtime import SamplerV2
-            pm = generate_preset_pass_manager(backend=backend, optimization_level=1)
-            res = SamplerV2(mode=backend).run(pm.run(circuitos), shots=cls._shots).result()
-            return [int(max(r.data.c.get_counts(), key=r.data.c.get_counts().get)) for r in res]
-        from qiskit import transpile
-        trabajo = backend.run(transpile(circuitos, backend), shots=cls._shots,
-                              seed_simulator=cls._rng.randint(0, 2**31 - 1))
-        resultado = trabajo.result()
-        bits = []
-        for i in range(len(circuitos)):
-            cuentas = resultado.get_counts(i)
-            bits.append(int(max(cuentas, key=cuentas.get)))
-        return bits
-
-    @classmethod
-    def _medir_real(cls, qubits: List[Qubit], bases: List[str]) -> List[int]:
-        """Ejecuta en el backend un circuito por qubit con el cambio de base y la medicion."""
-        if not qubits:
-            return []
-        circuitos = []
-        for q, base in zip(qubits, bases):
-            if base not in BASES:
-                raise ValueError(f"Base invalida '{base}'.")
-            if q.circuito is None:
-                raise ValueError("Qubit sin circuito: fue creado en modo fake.")
-            qc = q.circuito.copy()
-            # Rotacion que lleva la base de medicion a la base Z.
-            if base == "X":
-                qc.h(0)
-            elif base == "Y":
-                qc.sdg(0)
-                qc.h(0)
-            qc.measure(0, 0)
-            circuitos.append(qc)
-        return cls._ejecutar_circuitos(circuitos)

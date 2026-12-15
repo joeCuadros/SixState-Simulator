@@ -19,7 +19,7 @@ from six_state.sixstate import SixState  # noqa: E402
 def main() -> None:
     # Modo, backend, token y semilla se leen solo del .env (o del entorno del sistema).
     print(f"Modo cuantico: {OperacionesCuanticas.modo()} "
-          f"(backend: {OperacionesCuanticas._backend_spec})")
+          f"(backend: {OperacionesCuanticas.backend_nombre()})")
 
     print("=== Sesion 1: canal sin espia ===")
     SixState(n_qubits=300, semilla=7).ejecutar(mensaje="Hola")

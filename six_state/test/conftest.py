@@ -13,7 +13,7 @@ from six_state.config import OperacionesCuanticas  # noqa: E402
 @pytest.fixture(autouse=True)
 def entorno_aislado(monkeypatch):
     """
-    Cada prueba arranca en modo fake, backend aer ideal, sin token y con semilla
+    Cada prueba arranca en modo fake con Aer sin ruido, sin token y con semilla
     fija, sin importar lo que diga el .env. Se usan cadenas vacias (no delenv)
     porque el lector del .env solo rellena variables que no existen.
     """

@@ -21,10 +21,10 @@ def test_cargar_env_no_pisa_existentes(tmp_path, monkeypatch):
 # Las variables de entorno determinan modo, backend, token y semilla.
 def test_leer_configuracion(monkeypatch):
     monkeypatch.setenv("SIXSTATE_MODO", "REAL")
-    monkeypatch.setenv("SIXSTATE_BACKEND", "fake:FakeManilaV2")
+    monkeypatch.setenv("SIXSTATE_BACKEND", "FakeManilaV2")
     monkeypatch.setenv("SIXSTATE_SEMILLA", "42")
     conf = leer_configuracion()
-    assert (conf.modo, conf.backend, conf.semilla) == ("real", "fake:FakeManilaV2", 42)
+    assert (conf.modo, conf.backend, conf.semilla) == ("real", "FakeManilaV2", 42)
 
 
 # Un modo invalido en el entorno debe lanzar ValueError al cargar.
@@ -36,14 +36,28 @@ def test_modo_invalido_en_entorno(monkeypatch):
     OperacionesCuanticas.recargar_entorno()
 
 
-# El backend fake de la libreria (con ruido) mide sin error y devuelve bits validos.
-def test_backend_fake_de_la_libreria(monkeypatch):
-    pytest.importorskip("qiskit_ibm_runtime")
+# Con el backend fake con ruido (FakeManilaV2) medir en la misma base falla poco, con tolerancia.
+def test_backend_fake_con_ruido_con_tolerancia(monkeypatch):
+    monkeypatch.setenv("SIXSTATE_BACKEND", "FakeManilaV2")
+    OperacionesCuanticas.recargar_entorno()
+    OperacionesCuanticas.configurar(semilla=1)
+    qs = OperacionesCuanticas.preparar_lote([1] * 100, ["Z"] * 100)
+    bits = OperacionesCuanticas.medir_lote(qs, ["Z"] * 100)
+    assert len(bits) == 100 and set(bits) <= {0, 1} and 85 <= sum(bits)
+
+
+# Un nombre de backend fake inexistente debe lanzar ValueError.
+def test_backend_fake_inexistente(monkeypatch):
+    monkeypatch.setenv("SIXSTATE_BACKEND", "FakeNoExiste")
+    OperacionesCuanticas.recargar_entorno()
+    with pytest.raises(ValueError):
+        OperacionesCuanticas.medir_lote(OperacionesCuanticas.preparar_lote([0], ["Z"]), ["Z"])
+
+
+# El modo real sin token debe fallar con un mensaje claro, sin conectarse a la red.
+def test_modo_real_sin_token(monkeypatch):
     monkeypatch.setenv("SIXSTATE_MODO", "real")
-    monkeypatch.setenv("SIXSTATE_BACKEND", "fake:FakeManilaV2")
+    monkeypatch.setenv("SIXSTATE_BACKEND", "ibm_brisbane")
     OperacionesCuanticas.recargar_entorno()
-    qs = OperacionesCuanticas.preparar_lote([1] * 20, ["Z"] * 20)
-    bits = OperacionesCuanticas.medir_lote(qs, ["Z"] * 20)
-    assert len(bits) == 20 and set(bits) <= {0, 1} and sum(bits) >= 14
-    monkeypatch.setenv("SIXSTATE_MODO", "fake")
-    OperacionesCuanticas.recargar_entorno()
+    with pytest.raises(ValueError, match="SIXSTATE_IBM_TOKEN"):
+        OperacionesCuanticas.medir_lote(OperacionesCuanticas.preparar_lote([0], ["Z"]), ["Z"])

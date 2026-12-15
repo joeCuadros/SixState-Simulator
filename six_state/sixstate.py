@@ -74,7 +74,7 @@ class SixState:
         self._salida = salida
         self.eventos: List[Dict[str, Any]] = []
 
-        # Una sola semilla controla todo: el modo fake, el ruido y los participantes.
+        # Una sola semilla controla todo: Qiskit, el ruido y los participantes.
         if semilla is not None:
             OperacionesCuanticas.configurar(semilla=semilla)
         self._rng = random.Random(semilla)

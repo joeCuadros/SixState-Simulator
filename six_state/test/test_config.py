@@ -1,4 +1,4 @@
-"""Pruebas de las operaciones cuanticas (modos fake y real)."""
+"""Pruebas de las operaciones cuanticas sobre Qiskit."""
 
 import pytest
 
@@ -11,26 +11,31 @@ def test_modo_invalido():
         OperacionesCuanticas.configurar(modo="otro")
 
 
-# Medir en la misma base de preparacion devuelve siempre el bit original, en ambos modos.
-@pytest.mark.parametrize("modo", ["fake", "real"])
-def test_misma_base_es_determinista(modo):
-    pytest.importorskip("qiskit_aer") if modo == "real" else None
-    OperacionesCuanticas.configurar(modo=modo)
+# Con Aer sin ruido, medir en la base de preparacion devuelve siempre el bit original.
+def test_misma_base_es_determinista_sin_ruido():
     for base in BASES:
         for bit in (0, 1):
             qs = OperacionesCuanticas.preparar_lote([bit] * 10, [base] * 10)
             assert OperacionesCuanticas.medir_lote(qs, [base] * 10) == [bit] * 10
 
 
-# Medir en otra base da 0 y 1 con frecuencia cercana al 50 %, en ambos modos.
-@pytest.mark.parametrize("modo", ["fake", "real"])
-def test_otra_base_es_aleatoria(modo):
-    pytest.importorskip("qiskit_aer") if modo == "real" else None
-    OperacionesCuanticas.configurar(modo=modo)
+# Medir en otra base da 0 y 1 con frecuencia cercana al 50 %, para todos los pares de bases.
+def test_otra_base_es_aleatoria():
     n = 400
-    qs = OperacionesCuanticas.preparar_lote([0] * n, ["Z"] * n)
-    unos = sum(OperacionesCuanticas.medir_lote(qs, ["X"] * n))
-    assert 140 < unos < 260
+    for prep in BASES:
+        for med in BASES:
+            if prep == med:
+                continue
+            qs = OperacionesCuanticas.preparar_lote([0] * n, [prep] * n)
+            unos = sum(OperacionesCuanticas.medir_lote(qs, [med] * n))
+            assert 140 < unos < 260, (prep, med, unos)
+
+
+# Cada qubit preparado lleva un circuito real de Qiskit.
+def test_los_qubits_son_circuitos_de_qiskit():
+    from qiskit import QuantumCircuit
+    q = OperacionesCuanticas.preparar(1, "Y")
+    assert isinstance(q.circuito, QuantumCircuit) and q.circuito.size() == 3
 
 
 # Con ruido de probabilidad 1 los qubits dejan de ser el estado original.

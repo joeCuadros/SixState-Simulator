@@ -31,9 +31,9 @@ def cargar_env(ruta: Optional[str] = None) -> None:
 class ConfiguracionEntorno:
     """Parametros globales del paquete, leidos del entorno."""
 
-    modo: str = "fake"            # "fake" (simulacion propia) o "real" (Qiskit)
-    backend: str = "aer"          # "aer", "fake:<ClaseFake>" o "ibm:<nombre>"
-    ibm_token: str = ""           # solo para backend "ibm:..."
+    modo: str = "fake"            # "fake" (backend simulado de Qiskit) o "real" (hardware IBM)
+    backend: str = "FakeManilaV2"  # modo fake: "aer" o clase fake; modo real: dispositivo IBM
+    ibm_token: str = ""           # solo para el modo real
     semilla: Optional[int] = None  # None = sin semilla
 
 
@@ -43,7 +43,7 @@ def leer_configuracion() -> ConfiguracionEntorno:
     semilla = os.environ.get("SIXSTATE_SEMILLA", "").strip()
     return ConfiguracionEntorno(
         modo=os.environ.get("SIXSTATE_MODO", "fake").strip().lower(),
-        backend=os.environ.get("SIXSTATE_BACKEND", "aer").strip(),
+        backend=os.environ.get("SIXSTATE_BACKEND", "FakeManilaV2").strip(),
         ibm_token=os.environ.get("SIXSTATE_IBM_TOKEN", "").strip(),
         semilla=int(semilla) if semilla else None,
     )

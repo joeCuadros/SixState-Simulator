@@ -67,9 +67,9 @@ def test_parametros_invalidos():
         SixState(fraccion_muestra=1.0)
 
 
-# Una sesion completa en modo real con Aer termina sin errores y con QBER 0 (se omite sin qiskit-aer).
-def test_modo_real_si_qiskit_disponible():
-    pytest.importorskip("qiskit_aer")
-    OperacionesCuanticas.configurar(modo="real", semilla=3)
-    r = SixState(n_qubits=60, semilla=3, salida=lambda s: None).ejecutar(mostrar=False)
-    assert r.qber in (0.0, None)
+# Con el backend fake con ruido el QBER sin Eve es pequeno pero el protocolo continua.
+def test_sesion_con_backend_fake_con_ruido(monkeypatch):
+    monkeypatch.setenv("SIXSTATE_BACKEND", "FakeManilaV2")
+    OperacionesCuanticas.recargar_entorno()
+    r = SixState(n_qubits=300, semilla=3, salida=lambda s: None).ejecutar(mostrar=False)
+    assert r.qber is not None and r.qber < 0.126 and not r.abortado

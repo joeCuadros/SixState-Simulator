@@ -3,7 +3,7 @@ Mini ejemplo del protocolo Six-State.
 
 Ejecutar desde la carpeta que contiene six_state/ o desde dentro de ella:
     python main.py
-Corre dos sesiones con la simulacion "fake": canal limpio y canal con Eve.
+Corre dos sesiones, canal limpio y canal con Eve, con el modo y backend definidos en el .env.
 """
 
 import os
@@ -17,7 +17,9 @@ from six_state.sixstate import SixState  # noqa: E402
 
 
 def main() -> None:
-    OperacionesCuanticas.configurar(modo="fake")  # cambiar a "real" para usar Qiskit
+    # Modo, backend, token y semilla se leen solo del .env (o del entorno del sistema).
+    print(f"Modo cuantico: {OperacionesCuanticas.modo()} "
+          f"(backend: {OperacionesCuanticas._backend_spec})")
 
     print("=== Sesion 1: canal sin espia ===")
     SixState(n_qubits=300, semilla=7).ejecutar(mensaje="Hola")

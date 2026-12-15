@@ -73,3 +73,15 @@ def test_sesion_con_backend_fake_con_ruido(monkeypatch):
     OperacionesCuanticas.recargar_entorno()
     r = SixState(n_qubits=300, semilla=3, salida=lambda s: None).ejecutar(mostrar=False)
     assert r.qber is not None and r.qber < 0.126 and not r.abortado
+
+
+# El callback al_evento recibe avisos de etapa y todas las tablas en orden.
+def test_al_evento_recibe_etapas_y_tablas():
+    recibidos = []
+    s = SixState(n_qubits=100, con_eve=True, semilla=2, salida=lambda x: None,
+                 al_evento=recibidos.append)
+    s.ejecutar(mensaje="Hi")
+    etapas = [e["nombre"] for e in recibidos if e["tipo"] == "etapa"]
+    tablas = [e["tipo"] for e in recibidos if e["tipo"] != "etapa"]
+    assert etapas[0] == "preparacion" and "interceptacion" in etapas
+    assert tablas == [e["tipo"] for e in s.eventos]

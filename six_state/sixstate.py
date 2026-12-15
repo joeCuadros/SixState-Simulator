@@ -62,7 +62,8 @@ class SixState:
                  fraccion_muestra: float = 0.3,
                  umbral_qber: float = UMBRAL_QBER_POR_DEFECTO,
                  semilla: Optional[int] = None,
-                 salida: Callable[[str], None] = print):
+                 salida: Callable[[str], None] = print,
+                 al_evento: Optional[Callable[[Dict[str, Any]], None]] = None):
         if n_qubits <= 0:
             raise ValueError("n_qubits debe ser positivo.")
         if not 0.0 < fraccion_muestra < 1.0:
@@ -72,6 +73,10 @@ class SixState:
         self.fraccion_muestra = fraccion_muestra
         self.umbral_qber = umbral_qber
         self._salida = salida
+        # Callback opcional que recibe, en el momento en que ocurren, las tablas
+        # (mismos diccionarios de self.eventos) y los avisos de etapa
+        # ({"tipo": "etapa", "nombre": ...}). Pensado para el backend WebSocket.
+        self._al_evento = al_evento
         self.eventos: List[Dict[str, Any]] = []
 
         # Una sola semilla controla todo: Qiskit, el ruido y los participantes.
@@ -92,12 +97,16 @@ class SixState:
         se cifra con Alice y se descifra con Bob. 'mostrar' controla los print_*.
         """
         self.eventos = []
+        self._etapa("preparacion")
         qubits = self.alice.preparar_qubits(self.n_qubits)
         qubits = OperacionesCuanticas.aplicar_ruido(qubits, self.ruido)
         if self.eve is not None:
+            self._etapa("interceptacion")
             qubits = self.eve.interceptar(qubits)
+        self._etapa("medicion")
         self.bob.medir_qubits(qubits)
 
+        self._etapa("tamizado_y_qber")
         tamizados = self._tamizar()
         muestra, qber = self._muestrear_qber(tamizados)
         resultado = ResultadoSixState(
@@ -171,6 +180,11 @@ class SixState:
             return
         res.mensaje_descifrado = self.bob.descifrar(res.mensaje_cifrado, res.clave_bob)
 
+    def _etapa(self, nombre: str) -> None:
+        """Avisa al callback al_evento que comienza una etapa (no se guarda en eventos)."""
+        if self._al_evento is not None:
+            self._al_evento({"tipo": "etapa", "nombre": nombre})
+
     # ------------------------------------------------------------------
     # Salida (reutilizable desde un futuro backend WebSocket)
     # ------------------------------------------------------------------
@@ -189,8 +203,10 @@ class SixState:
     def _print_table(self, tipo: str, titulo: str, columnas: List[str],
                      filas: List[List[Any]]) -> None:
         """Emite una tabla: la imprime/envia por 'salida' y registra el evento estructurado."""
-        self.eventos.append({"tipo": tipo, "titulo": titulo,
-                             "columnas": columnas, "filas": filas})
+        evento = {"tipo": tipo, "titulo": titulo, "columnas": columnas, "filas": filas}
+        self.eventos.append(evento)
+        if self._al_evento is not None:
+            self._al_evento(evento)
         self._salida(self._formatear_tabla(titulo, columnas, filas))
 
     def _print_qubits(self, limite: int = 20) -> None:

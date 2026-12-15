@@ -1,0 +1,165 @@
+/* Seguimiento de un qubit: controles, resumen y linea de pasos con colores de estado. */
+.seguimiento h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.3rem;
+}
+
+.seguimiento__controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.8rem 0 0.4rem;
+}
+
+.seguimiento__controles button,
+.chip {
+  border: 1px solid var(--borde);
+  background: var(--tarjeta-2);
+  border-radius: 8px;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+
+.seguimiento__controles button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.seguimiento__controles input {
+  width: 6rem;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  margin: 0 0.3rem;
+}
+
+.seguimiento__fallo {
+  border-color: var(--peligro) !important;
+  color: var(--peligro);
+}
+
+.seguimiento__conteo {
+  margin: 0.2rem 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.seguimiento__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+}
+
+.chip {
+  padding: 0.15rem 0.6rem;
+  border-color: var(--peligro);
+  font-size: 0.85rem;
+}
+
+.chip--ruido {
+  border-color: #ff9f43;
+  color: #ff9f43;
+}
+
+.chip--eve {
+  color: var(--peligro);
+}
+
+.chip--activo {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.seguimiento__resumen {
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  font-weight: 600;
+  margin-bottom: 0.9rem;
+}
+
+.seguimiento__resumen--fallo {
+  border-color: var(--peligro);
+  background: rgba(255, 93, 115, 0.15);
+  color: var(--peligro);
+}
+
+.seguimiento__resumen--aviso {
+  border-color: var(--aviso);
+  background: rgba(255, 191, 71, 0.12);
+  color: var(--aviso);
+}
+
+.seguimiento__resumen--ok {
+  border-color: var(--ok);
+  background: rgba(47, 211, 154, 0.12);
+  color: var(--ok);
+}
+
+.pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.paso {
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-left: 4px solid var(--borde);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.paso p {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.paso__marca {
+  flex: 0 0 auto;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+  background: var(--borde);
+}
+
+.paso--ok {
+  border-left-color: var(--ok);
+}
+
+.paso--ok .paso__marca {
+  background: var(--ok);
+}
+
+.paso--aviso {
+  border-left-color: var(--aviso);
+}
+
+.paso--aviso .paso__marca {
+  background: var(--aviso);
+}
+
+.paso--fallo {
+  border-left-color: var(--peligro);
+  background: rgba(255, 93, 115, 0.12);
+}
+
+.paso--fallo .paso__marca {
+  background: var(--peligro);
+}
+
+.paso--fallo strong {
+  color: var(--peligro);
+}
+
+.paso--omitido {
+  opacity: 0.6;
+}

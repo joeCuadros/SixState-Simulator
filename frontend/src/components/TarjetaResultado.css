@@ -57,3 +57,71 @@
   border-radius: 6px;
   word-break: break-all;
 }
+
+.resultado--aviso {
+  background: linear-gradient(160deg, rgba(255, 191, 71, 0.16), var(--fondo-2));
+  border-color: var(--aviso);
+}
+
+.resultado--aviso h2 {
+  color: var(--aviso);
+}
+
+.resultado__aviso {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--aviso);
+  border-radius: 10px;
+  background: rgba(255, 191, 71, 0.1);
+}
+
+.resultado__aviso p {
+  margin: 0.3rem 0 0;
+  font-size: 0.9rem;
+}
+
+/* Fallos separados por causa: Eve (rojo) y ruido (naranja). */
+.causas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.causa {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+}
+
+.causa strong {
+  font-size: 1.3rem;
+}
+
+.causa--eve {
+  border-color: var(--peligro);
+  color: var(--peligro);
+}
+
+.causa--ruido {
+  border-color: #ff9f43;
+  color: #ff9f43;
+}
+
+.causas__nota {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.caracter--mal {
+  color: var(--peligro);
+  font-weight: 700;
+}
+
+.mensaje--corrupto {
+  border: 1px solid var(--peligro);
+}

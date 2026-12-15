@@ -21,7 +21,7 @@ class Bob(Participante):
         return list(self.bits)
 
     def descifrar(self, cifrado: List[int], clave: List[int]) -> str:
-        """Descifra con XOR usando su version de la clave y devuelve el texto."""
-        if len(clave) < len(cifrado):
-            raise ValueError("Clave insuficiente para descifrar el mensaje.")
-        return bits_a_texto([c ^ k for c, k in zip(cifrado, clave)])
+        """Descifra con XOR usando su version de la clave (reutilizada de forma ciclica si es corta)."""
+        if not clave:
+            raise ValueError("Clave vacia: no se puede descifrar el mensaje.")
+        return bits_a_texto([c ^ clave[i % len(clave)] for i, c in enumerate(cifrado)])

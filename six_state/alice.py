@@ -22,10 +22,15 @@ class Alice(Participante):
 
     def cifrar(self, mensaje: str, clave: List[int]) -> List[int]:
         """
-        Cifra el mensaje con una libreta de un solo uso (XOR bit a bit).
-        Exige una clave al menos tan larga como el mensaje en bits (UTF-8).
+        Cifra el mensaje con XOR bit a bit usando la clave.
+
+        Si la clave es mas corta que el mensaje se reutiliza de forma ciclica (el
+        bit i del mensaje usa el bit i % len(clave) de la clave), como hacia el
+        sistema original. Es reversible y coherente (Bob aplica lo mismo) pero NO es
+        seguro: repetir la clave rompe la libreta de un solo uso. Con clave vacia
+        no se puede cifrar y se lanza ValueError.
         """
+        if not clave:
+            raise ValueError("Clave vacia: no se puede cifrar el mensaje.")
         bits = texto_a_bits(mensaje)
-        if len(clave) < len(bits):
-            raise ValueError("Clave insuficiente para cifrar el mensaje.")
-        return [m ^ k for m, k in zip(bits, clave)]
+        return [m ^ clave[i % len(clave)] for i, m in enumerate(bits)]

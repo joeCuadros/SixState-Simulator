@@ -1,0 +1,35 @@
+/* Tarjeta del backend activo. */
+.backend {
+  font-size: 0.85rem;
+}
+
+.backend h3 {
+  font-size: 0.95rem;
+  margin-bottom: 0.4rem;
+}
+
+.backend p {
+  margin: 0.2rem 0;
+  color: var(--texto-suave);
+}
+
+.backend__etiqueta {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  vertical-align: middle;
+}
+
+.backend--ruido .backend__etiqueta {
+  color: var(--aviso);
+  border-color: var(--aviso);
+}
+
+.backend--ideal {
+  border-color: var(--aviso);
+}
+
+.backend__aviso {
+  color: var(--aviso) !important;
+}

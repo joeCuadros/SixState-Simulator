@@ -41,6 +41,9 @@ export default function Formulario({ valores, errores = {}, ocupado = false, des
             value={valores.longitud}
             onChange={cambiar("longitud")}
           />
+          <small className="texto-suave">
+            Entre {LIMITES.minLongitud} y {LIMITES.maxLongitud} caracteres (1 qubit por caracter).
+          </small>
           {errores.longitud && <small className="campo__error">{errores.longitud}</small>}
         </label>
       ) : (

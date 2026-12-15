@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import PantallaPrincipal from "../src/screens/PantallaPrincipal.jsx";
-import { WebSocketFalso, evento, resultadoIntrusion, resultadoSeguro, sincronizado } from "./utilidades.js";
+import { WebSocketFalso, configuracionIdeal, evento, resultadoDiferencias, resultadoSeguro, sincronizado, trazaEjemplo } from "./utilidades.js";
 
 const urls = { http: "http://prueba", ws: "ws://prueba/ws" };
 const montar = () => render(<PantallaPrincipal urls={urls} WebSocketImpl={WebSocketFalso} />);
@@ -42,11 +42,11 @@ describe("PantallaPrincipal", () => {
     expect(screen.queryByText("Canal seguro")).toBeNull();
 
     act(() => {
-      ws.recibir(evento("tabla", "T1", 3, { tipo: "qber", titulo: "Estimacion de QBER", columnas: ["Concepto", "Valor"], filas: [["QBER", "0.00%"]] }));
+      ws.recibir(evento("tabla", "T1", 3, { tipo: "muestra", titulo: "Comparacion de la muestra", columnas: ["Concepto", "Valor"], filas: [["Diferencias", 0]] }));
       ws.recibir(evento("resultado", "T1", 4, resultadoSeguro));
     });
     expect(screen.getByText("Canal seguro")).toBeInTheDocument();
-    expect(screen.getByText("Estimacion de QBER")).toBeInTheDocument();
+    expect(screen.getByText("Comparacion de la muestra")).toBeInTheDocument();
   });
 
   // Una validacion fallida no envia nada y muestra el error del campo.
@@ -59,10 +59,10 @@ describe("PantallaPrincipal", () => {
     });
     const campo = screen.getByLabelText(/Longitud del mensaje/);
     await userEvent.clear(campo);
-    await userEvent.type(campo, "99");
+    await userEvent.type(campo, "999");
     await userEvent.click(screen.getByRole("button", { name: "Ejecutar" }));
     expect(ws.enviados).toHaveLength(0);
-    expect(screen.getByText(/Entero entre 1 y 32/)).toBeInTheDocument();
+    expect(screen.getByText(/Entero entre 1 y 128/)).toBeInTheDocument();
   });
 
   // Un dispositivo nuevo recibe el historial, muestra la intrusion y permite cambiar entre ejecuciones.
@@ -72,10 +72,10 @@ describe("PantallaPrincipal", () => {
     act(() => {
       ws.abrir();
       ws.recibir(evento("trabajo_iniciado", "T1", 1, { parametros: { escenario: "total" }, mensaje: "Hola", n_qubits: 220 }, true));
-      ws.recibir(evento("resultado", "T1", 2, resultadoIntrusion, true));
+      ws.recibir(evento("resultado", "T1", 2, resultadoDiferencias, true));
       ws.recibir(sincronizado({ estado: "abortado" }));
     });
-    expect(screen.getByText("Intrusion detectada")).toBeInTheDocument();
+    expect(screen.getByText("Diferencias detectadas: protocolo abortado")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
 
     act(() => {
@@ -84,7 +84,7 @@ describe("PantallaPrincipal", () => {
     });
     expect(screen.getByText("Canal seguro")).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("tab")[0]);
-    expect(screen.getByText("Intrusion detectada")).toBeInTheDocument();
+    expect(screen.getByText("Diferencias detectadas: protocolo abortado")).toBeInTheDocument();
   });
 
   // Un error efimero del servidor se muestra como aviso.
@@ -96,5 +96,48 @@ describe("PantallaPrincipal", () => {
       ws.recibir({ tipo: "error", trabajo_id: null, secuencia: 0, datos: { codigo: "trabajo_en_curso", detalle: "Ya hay un trabajo en ejecucion." }, historial: false });
     });
     expect(screen.getByRole("alert")).toHaveTextContent("Espere a que termine");
+  });
+
+  // Pulsar una fila de la tabla de qubits selecciona ese qubit en el seguimiento, con el fallo en rojo.
+  it("sigue un qubit al pulsar su fila", async () => {
+    montar();
+    const ws = WebSocketFalso.ultima();
+    act(() => {
+      ws.abrir();
+      ws.recibir(evento("trabajo_iniciado", "T1", 1, { parametros: { escenario: "total" }, mensaje: "Hi", n_qubits: 6 }));
+      ws.recibir(
+        evento("tabla", "T1", 2, {
+          tipo: "qubits",
+          titulo: "Todos los qubits: 6 enviados",
+          columnas: ["#", "Resultado"],
+          filas: [[0, "ok"], [1, "-"], [2, "error"], [3, "ok"], [4, "ok"], [5, "error"]],
+        }),
+      );
+      ws.recibir(evento("traza", "T1", 3, trazaEjemplo));
+      ws.recibir(evento("resultado", "T1", 4, resultadoSeguro));
+      ws.recibir(sincronizado());
+    });
+    expect(screen.getByRole("region", { name: "Seguimiento de un qubit" })).toHaveTextContent("Qubit #0: Este qubit llego bien");
+    await userEvent.click(screen.getAllByRole("row")[6]); // fila del qubit 5 (error por ruido)
+    expect(screen.getByRole("region", { name: "Seguimiento de un qubit" })).toHaveTextContent(/Qubit #5: Este qubit fallo.*causa: ruido/);
+    expect(screen.getByText(/ERROR POR RUIDO, no por Eve/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente fallo" }));
+    expect(screen.getByRole("region", { name: "Seguimiento de un qubit" })).toHaveTextContent("Qubit #2: Este qubit fallo");
+  });
+
+  // El backend activo se muestra con su aviso si es ideal, y la clave corta se explica en el resultado.
+  it("muestra el backend activo y la clave reutilizada", () => {
+    montar();
+    const ws = WebSocketFalso.ultima();
+    act(() => {
+      ws.abrir();
+      ws.recibir(sincronizado({ estado: "inactivo", configuracion: configuracionIdeal }));
+      ws.recibir(evento("trabajo_iniciado", "T1", 1, { parametros: { escenario: "sin_espia" }, mensaje: "Hola", n_qubits: 4, configuracion: configuracionIdeal }));
+      ws.recibir(evento("resultado", "T1", 2, { ...resultadoSeguro, estado_cifrado: "clave_reutilizada", longitud_clave: 2 }));
+    });
+    expect(screen.getByLabelText("Backend activo")).toHaveTextContent("aer sin ruido");
+    expect(screen.getByRole("note")).toHaveTextContent("FakeManilaV2");
+    expect(screen.getByText(/Clave corta: se repitio para cifrar/)).toBeInTheDocument();
+    expect(screen.getByText("aer (sin ruido)")).toBeInTheDocument();
   });
 });

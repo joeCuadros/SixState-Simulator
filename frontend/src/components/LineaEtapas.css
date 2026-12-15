@@ -53,3 +53,9 @@
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
+
+.etapa__ayuda {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+}

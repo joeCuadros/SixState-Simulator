@@ -26,10 +26,10 @@ def test_escenario_invalido():
         SolicitudTrabajo(escenario="otro")
 
 
-# Un mensaje de mas de 32 bytes UTF-8 se rechaza.
+# Un mensaje de mas de 128 bytes UTF-8 se rechaza.
 def test_mensaje_demasiado_largo():
     with pytest.raises(ValidationError):
-        SolicitudTrabajo(mensaje="a" * 33)
+        SolicitudTrabajo(mensaje="a" * 129)
 
 
 # Iniciar sin parametros usa la solicitud por defecto.

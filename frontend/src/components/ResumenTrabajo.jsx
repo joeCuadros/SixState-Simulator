@@ -4,6 +4,7 @@ import "./ResumenTrabajo.css";
 
 export default function ResumenTrabajo({ ejecucion }) {
   const escenario = ESCENARIOS.find((e) => e.valor === ejecucion.parametros?.escenario);
+  const backend = ejecucion.traza?.backend ?? ejecucion.configuracion?.backend;
   return (
     <section className="tarjeta resumen">
       <div>
@@ -18,6 +19,14 @@ export default function ResumenTrabajo({ ejecucion }) {
         <span className="texto-suave">Qubits</span>
         <strong>{ejecucion.nQubits ?? "-"}</strong>
       </div>
+      {backend && (
+        <div>
+          <span className="texto-suave">Backend</span>
+          <strong>
+            {backend.nombre} ({backend.ruido ? "con ruido" : "sin ruido"})
+          </strong>
+        </div>
+      )}
       <div>
         <span className="texto-suave">Identificador</span>
         <strong className="resumen__id">{ejecucion.id}</strong>

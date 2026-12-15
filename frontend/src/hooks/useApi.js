@@ -3,10 +3,7 @@
 import { useCallback, useMemo } from "react";
 
 // Limites del contrato (deben coincidir con backend/schemas.py).
-export const LIMITES = { minLongitud: 1, maxLongitud: 32, maxBytesMensaje: 32 };
-
-// Umbral de QBER del protocolo en six_state (informativo para la interfaz).
-export const UMBRAL_QBER = 0.126;
+export const LIMITES = { minLongitud: 1, maxLongitud: 128, maxBytesMensaje: 128 };
 
 // Escenarios de Eve aceptados por el backend.
 export const ESCENARIOS = [

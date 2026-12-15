@@ -22,10 +22,10 @@ def main() -> None:
           f"(backend: {OperacionesCuanticas.backend_nombre()})")
 
     print("=== Sesion 1: canal sin espia ===")
-    SixState(n_qubits=300, semilla=7).ejecutar(mensaje="Hola")
+    SixState(n_qubits=300, semilla=7, max_filas_tabla=20).ejecutar(mensaje="Hola")
 
     print("\n=== Sesion 2: Eve intercepta todos los qubits ===")
-    SixState(n_qubits=300, con_eve=True, semilla=7).ejecutar(mensaje="Hola")
+    SixState(n_qubits=300, con_eve=True, semilla=7, max_filas_tabla=20).ejecutar(mensaje="Hola")
 
 
 if __name__ == "__main__":

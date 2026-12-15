@@ -12,16 +12,16 @@ describe("validarFormulario", () => {
 
   // Longitudes fuera de rango o no enteras se rechazan.
   it("rechaza longitudes invalidas", () => {
-    for (const longitud of [0, 33, 2.5, "abc"])
+    for (const longitud of [0, 129, 2.5, "abc"])
       expect(validarFormulario({ ...formularioInicial, longitud }).errores.longitud).toBeTruthy();
   });
 
-  // El mensaje propio no puede estar vacio ni superar 32 bytes UTF-8.
+  // El mensaje propio no puede estar vacio ni superar 128 bytes UTF-8.
   it("valida el mensaje propio en bytes", () => {
     const base = { ...formularioInicial, modo: "mensaje" };
     expect(validarFormulario({ ...base, mensaje: "  " }).errores.mensaje).toBeTruthy();
-    expect(validarFormulario({ ...base, mensaje: "a".repeat(33) }).errores.mensaje).toBeTruthy();
-    expect(validarFormulario({ ...base, mensaje: "\u00f1".repeat(17) }).errores.mensaje).toBeTruthy(); // 34 bytes
+    expect(validarFormulario({ ...base, mensaje: "a".repeat(129) }).errores.mensaje).toBeTruthy();
+    expect(validarFormulario({ ...base, mensaje: "\u00f1".repeat(65) }).errores.mensaje).toBeTruthy(); // 130 bytes
     expect(validarFormulario({ ...base, mensaje: "Hola" }).valida).toBe(true);
   });
 

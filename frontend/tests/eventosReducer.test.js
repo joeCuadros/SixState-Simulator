@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { estadoDeEjecucion, estadoInicial, reducer } from "../src/hooks/eventosReducer.js";
-import { evento, resultadoIntrusion, resultadoSeguro, sincronizado } from "./utilidades.js";
+import { configuracionRuidosa, evento, resultadoDiferencias, resultadoSeguro, sincronizado, trazaEjemplo } from "./utilidades.js";
 
 const aplicar = (estado, ev) => reducer(estado, { tipo: "evento", evento: ev });
 
@@ -49,7 +49,7 @@ describe("reducer", () => {
     let s = aplicar(estadoInicial, evento("trabajo_iniciado", "T1", 1, { parametros: {}, mensaje: "a", n_qubits: 1 }));
     s = aplicar(s, evento("resultado", "T1", 2, resultadoSeguro));
     s = aplicar(s, evento("trabajo_iniciado", "T2", 1, { parametros: {}, mensaje: "b", n_qubits: 1 }));
-    s = aplicar(s, evento("resultado", "T2", 2, resultadoIntrusion));
+    s = aplicar(s, evento("resultado", "T2", 2, resultadoDiferencias));
     expect(s.orden).toEqual(["T1", "T2"]);
     expect(s.activa).toBe("T2");
     expect(estadoDeEjecucion(s.runs.T2)).toBe("abortado");
@@ -84,5 +84,13 @@ describe("reducer", () => {
   // Seleccionar una ejecucion inexistente no cambia el estado.
   it("ignora seleccion de ejecuciones desconocidas", () => {
     expect(reducer(estadoInicial, { tipo: "seleccionar", id: "nada" })).toBe(estadoInicial);
+  });
+
+  // La traza y la configuracion del trabajo se guardan en la ejecucion.
+  it("guarda la traza y la configuracion", () => {
+    let s = aplicar(estadoInicial, evento("trabajo_iniciado", "T1", 1, { parametros: {}, mensaje: "x", n_qubits: 6, configuracion: configuracionRuidosa }));
+    s = aplicar(s, evento("traza", "T1", 2, trazaEjemplo));
+    expect(s.runs.T1.traza.qubits).toHaveLength(6);
+    expect(s.runs.T1.configuracion.backend.nombre).toBe("FakeManilaV2");
   });
 });

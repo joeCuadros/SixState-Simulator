@@ -2,11 +2,14 @@
 import { useMemo, useState } from "react";
 
 import Aviso from "../components/Aviso.jsx";
+import BackendActivo from "../components/BackendActivo.jsx";
 import EstadoConexion from "../components/EstadoConexion.jsx";
+import Glosario from "../components/Glosario.jsx";
 import Formulario from "../components/Formulario.jsx";
 import LineaEtapas from "../components/LineaEtapas.jsx";
 import Pestanas from "../components/Pestanas.jsx";
 import ResumenTrabajo from "../components/ResumenTrabajo.jsx";
+import SeguimientoQubit from "../components/SeguimientoQubit.jsx";
 import TablaDatos from "../components/TablaDatos.jsx";
 import TarjetaResultado from "../components/TarjetaResultado.jsx";
 import useApi, { formularioInicial, resolverUrls } from "../hooks/useApi.js";
@@ -20,6 +23,8 @@ export default function PantallaPrincipal({ urls, WebSocketImpl }) {
 
   const [formulario, setFormulario] = useState(formularioInicial);
   const [errores, setErrores] = useState({});
+  // Qubit seleccionado para el seguimiento, por ejecucion.
+  const [seleccion, setSeleccion] = useState({});
 
   const enviar = () => {
     const { valida, errores: nuevos } = api.validarFormulario(formulario);
@@ -29,6 +34,8 @@ export default function PantallaPrincipal({ urls, WebSocketImpl }) {
 
   const activa = socket.ejecuciones.find((e) => e.id === socket.activa);
   const terminada = activa && activa.estado !== "ejecutando";
+  const qubitSel = activa ? (seleccion[activa.id] ?? 0) : 0;
+  const elegirQubit = (i) => setSeleccion((previo) => ({ ...previo, [activa.id]: i }));
 
   return (
     <main className="pantalla">
@@ -47,6 +54,8 @@ export default function PantallaPrincipal({ urls, WebSocketImpl }) {
             onCambio={setFormulario}
             onEnviar={enviar}
           />
+          <BackendActivo backend={socket.servidor?.configuracion?.backend ?? activa?.traza?.backend} />
+          <Glosario />
         </aside>
 
         <section className="pantalla__contenido">
@@ -75,9 +84,19 @@ export default function PantallaPrincipal({ urls, WebSocketImpl }) {
                   fallido={Boolean(activa.fallo)}
                 />
               </section>
-              {terminada && <TarjetaResultado resultado={activa.resultado} fallo={activa.fallo} />}
+              {terminada && (
+                <TarjetaResultado resultado={activa.resultado} fallo={activa.fallo} backend={activa.traza?.backend ?? activa.configuracion?.backend} />
+              )}
+              {activa.traza && <SeguimientoQubit traza={activa.traza} seleccionado={qubitSel} onSeleccionar={elegirQubit} />}
               {activa.tablas.map((t, i) => (
-                <TablaDatos key={`${t.tipo}-${i}`} titulo={t.titulo} columnas={t.columnas} filas={t.filas} />
+                <TablaDatos
+                  key={`${t.tipo}-${i}`}
+                  titulo={t.titulo}
+                  columnas={t.columnas}
+                  filas={t.filas}
+                  onFila={t.tipo === "qubits" && activa.traza ? elegirQubit : undefined}
+                  filaSeleccionada={t.tipo === "qubits" ? qubitSel : undefined}
+                />
               ))}
             </>
           )}

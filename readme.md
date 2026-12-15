@@ -84,7 +84,10 @@ Mini ejemplo del protocolo por consola: `.\.venv\Scripts\python.exe six_state\ma
 | `SIXSTATE_SEMILLA` | Semilla entera para resultados repetibles; vacio es aleatorio. |
 | `SIXSTATE_API_HOST` | Host donde escucha el backend (por defecto `127.0.0.1`). |
 | `SIXSTATE_API_PUERTO` | Puerto del backend (por defecto `8000`). |
-| `SIXSTATE_DATOS_DIR` | Carpeta del historial de trabajos (`datos_backend`). |
+| `SIXSTATE_DATOS_DIR` | Carpeta del historial de trabajos (`datos_backend`): un archivo `.json` por trabajo. |
+| `SIXSTATE_MAX_FILAS_TABLA` | Tope de filas de la tabla de qubits; vacio o 0 = tabla completa. |
+| `SIXSTATE_MODO_QUBITS` | `actual`: qubits = bits del mensaje x 6,86 (minimo 200), la clave alcanza. `original`: un qubit por caracter, sin margen; la clave casi nunca alcanza y el resultado indica "clave insuficiente". |
+| `SIXSTATE_MODO_ABORTO` | `actual`: aborta si el QBER supera 12,6 %. `original`: aborta con una sola diferencia en la muestra. |
 | `SIXSTATE_CORS_ORIGENES` | Origenes permitidos para las rutas HTTP, separados por comas. |
 
 `frontend/.env`:
@@ -97,5 +100,11 @@ Mini ejemplo del protocolo por consola: `.\.venv\Scripts\python.exe six_state\ma
 Para abrir el panel desde otro dispositivo de la red, ponga la IP de este equipo en esas dos
 variables (o dejelas vacias para usar el host con el que se abre el panel) y agregue el origen del
 panel, por ejemplo `http://192.168.1.20:5173`, a `SIXSTATE_CORS_ORIGENES`.
+
+## Seguimiento didactico
+
+En el panel, elija un qubit (numero o pulsando su fila en la tabla) para verlo paso a paso: Alice, Eve, Bob,
+tamizado, muestra de QBER y clave. Los pasos en rojo marcan donde fallo y por que (por ejemplo, Eve midio en
+una base distinta). El panel tambien muestra el modo activo del servidor y un glosario.
 
 Los archivos `.env` no deben subirse al repositorio si contienen un token real.

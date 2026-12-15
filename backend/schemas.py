@@ -5,7 +5,7 @@ from typing import Any, Dict, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 # Limite de bytes UTF-8 del mensaje: acota la cantidad de qubits que se simulan.
-MAX_BYTES_MENSAJE = 32
+MAX_BYTES_MENSAJE = 128
 
 Escenario = Literal["sin_espia", "parcial", "total"]
 
@@ -50,7 +50,7 @@ class EventoServidor(BaseModel):
     """
     Mensaje que envia el servidor.
 
-    tipo: trabajo_iniciado, etapa, tabla, resultado, trabajo_fallido (eventos del
+    tipo: trabajo_iniciado, etapa, tabla, traza, resultado, trabajo_fallido (eventos del
     trabajo, con secuencia > 0 y guardados en el historial); sincronizado, estado,
     error (efimeros, secuencia 0). 'historial' es True cuando el evento se reenvia
     desde el historial al conectarse.
@@ -67,14 +67,18 @@ class ResumenResultado(BaseModel):
     """Resumen final de un trabajo (no incluye los bits de la clave)."""
 
     n_qubits: int
-    tamizados: int
-    muestra: int
-    qber: Optional[float]
+    tamizados: int                 # qubits con base coincidente
+    bits_comparados: int           # tamano de la muestra
+    diferencias_muestra: int       # bits de la muestra en que Alice y Bob difieren
     abortado: bool
     motivo_aborto: Optional[str]
     longitud_clave: int
     errores_clave_final: int
     bits_conocidos_eve: int
+    fallos_eve: int                # fallos (bases iguales, bits distintos) causados por Eve
+    fallos_ruido: int              # fallos causados por ruido del backend o del canal
     mensaje_original: Optional[str]
     mensaje_cifrado_bits: Optional[str]
     mensaje_descifrado: Optional[str]
+    estado_cifrado: str  # ok, clave_reutilizada, clave_insuficiente, abortado o sin_mensaje
+    bits_mensaje: int

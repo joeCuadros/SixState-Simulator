@@ -4,7 +4,7 @@ import "./Pestanas.css";
 const ETIQUETAS_ESTADO = {
   ejecutando: "en curso",
   completado: "seguro",
-  abortado: "intrusion",
+  abortado: "abortado",
   fallido: "fallo",
 };
 

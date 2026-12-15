@@ -8,12 +8,13 @@ Reglas:
       en memoria y se agrega a un archivo JSON lineas, y luego se entrega al
       callback 'al_emitir' (que lo reenvia a los WebSockets).
 
-Formato de persistencia (justificacion): un archivo .json por trabajo, una linea
-JSON por evento, escrito en modo append y con flush por linea. Los eventos
-contienen tablas anidadas que un CSV plano no puede representar sin perder
-estructura, y el modo append evita reescribir el archivo y resiste cortes de
-energia (a lo sumo se pierde la ultima linea). Al arrancar, el ultimo trabajo se
-recarga para que un cliente nuevo recupere el avance.
+Formato de persistencia (justificacion): un archivo .json por trabajo, valido como
+JSON: {"version", "trabajo_id", "estado", "parametros", "configuracion", "eventos"}.
+Cada evento nuevo reescribe el archivo completo de forma atomica (se escribe un
+temporal y se reemplaza con os.replace), de modo que el archivo nunca queda a medias
+ni invalido. Un trabajo tiene decenas de eventos, asi que reescribir es barato.
+Al arrancar se recarga el ultimo archivo legible para que un cliente nuevo recupere
+el avance; un trabajo que figura como "ejecutando" se marca como fallido.
 """
 
 import json
@@ -26,13 +27,9 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 from backend.schemas import ResumenResultado, SolicitudTrabajo
+from six_state.config import OperacionesCuanticas
 from six_state.sixstate import ResultadoSixState, SixState
 
-# Fraccion esperada de clave util por qubit: 1/3 de coincidencia de bases por
-# (1 - fraccion de muestra 0.3). Se usa para dimensionar n_qubits.
-_RENDIMIENTO_CLAVE = (1 / 3) * 0.7
-_MARGEN = 1.6
-_MIN_QUBITS = 200
 _MAX_TRABAJOS_GUARDADOS = 20
 
 
@@ -41,9 +38,13 @@ class TrabajoEnCurso(Exception):
 
 
 def qubits_necesarios(mensaje: str) -> int:
-    """Cantidad de qubits para que la clave alcance, con margen, para cifrar el mensaje."""
-    bits = 8 * len(mensaje.encode("utf-8"))
-    return max(_MIN_QUBITS, math.ceil(bits / _RENDIMIENTO_CLAVE * _MARGEN))
+    """
+    Cantidad de qubits de un trabajo: uno por caracter del mensaje, sin margen
+    (comportamiento del sistema original). Es muy poco: solo 1 de cada 3 coincide en
+    base y la mitad de esos se gasta en la muestra, asi que la clave resulta mucho mas
+    corta que el mensaje y la muestra puede quedar vacia. Ambos casos se informan.
+    """
+    return max(1, len(mensaje))
 
 
 def _mensaje_aleatorio(longitud: int) -> str:
@@ -54,9 +55,11 @@ def _mensaje_aleatorio(longitud: int) -> str:
 class GestorTrabajos:
     """Controla el hilo de trabajo, el historial en memoria y la persistencia."""
 
-    def __init__(self, directorio: str, al_emitir: Callable[[Dict[str, Any]], None]):
+    def __init__(self, directorio: str, al_emitir: Callable[[Dict[str, Any]], None],
+                 max_filas_tabla: Optional[int] = None):
         self.directorio = directorio
         self._al_emitir = al_emitir
+        self.max_filas_tabla = max_filas_tabla  # None = tablas completas
         self._lock = threading.Lock()
         self._hilo: Optional[threading.Thread] = None
         self.trabajo_id: Optional[str] = None
@@ -78,10 +81,16 @@ class GestorTrabajos:
         with self._lock:
             return list(self._historial)
 
+    def configuracion(self) -> Dict[str, Any]:
+        """Configuracion activa del servidor (se muestra en la interfaz), incluido el backend."""
+        return {"max_filas_tabla": self.max_filas_tabla,
+                "backend": OperacionesCuanticas.info_backend()}
+
     def resumen_estado(self) -> Dict[str, Any]:
         with self._lock:
             return {"trabajo_id": self.trabajo_id, "estado": self.estado,
-                    "parametros": self.parametros, "eventos": len(self._historial)}
+                    "parametros": self.parametros, "eventos": len(self._historial),
+                    "configuracion": self.configuracion()}
 
     def esperar(self, timeout: float = 60.0) -> None:
         """Bloquea hasta que termine el hilo actual (uso en pruebas)."""
@@ -118,12 +127,14 @@ class GestorTrabajos:
             mensaje = solicitud.mensaje or _mensaje_aleatorio(solicitud.longitud_mensaje)
             n_qubits = qubits_necesarios(mensaje)
             self._emitir("trabajo_iniciado", {
-                "parametros": self.parametros, "mensaje": mensaje, "n_qubits": n_qubits})
+                "parametros": self.parametros, "mensaje": mensaje, "n_qubits": n_qubits,
+                "configuracion": self.configuracion()})
             probabilidad = 1.0 if solicitud.escenario == "total" else solicitud.probabilidad_eve
             sesion = SixState(
                 n_qubits=n_qubits, con_eve=solicitud.escenario != "sin_espia",
                 probabilidad_eve=probabilidad, semilla=solicitud.semilla,
-                salida=lambda texto: None, al_evento=self._evento_sixstate)
+                salida=lambda texto: None, al_evento=self._evento_sixstate,
+                max_filas_tabla=self.max_filas_tabla)
             resultado = sesion.ejecutar(mensaje=mensaje, mostrar=True)
             self._emitir("resultado", self._resumen(resultado).model_dump(),
                          estado_final="abortado" if resultado.abortado else "completado")
@@ -135,6 +146,8 @@ class GestorTrabajos:
         """Traduce un evento de SixState a un evento del backend."""
         if evento["tipo"] == "etapa":
             self._emitir("etapa", {"nombre": evento["nombre"]})
+        elif evento["tipo"] == "traza":
+            self._emitir("traza", {k: v for k, v in evento.items() if k != "tipo"})
         else:
             self._emitir("tabla", evento)
 
@@ -143,11 +156,13 @@ class GestorTrabajos:
         cifrado = None if r.mensaje_cifrado is None else "".join(map(str, r.mensaje_cifrado))
         return ResumenResultado(
             n_qubits=r.n_qubits, tamizados=len(r.indices_tamizados),
-            muestra=len(r.indices_muestra), qber=r.qber, abortado=r.abortado,
-            motivo_aborto=r.motivo_aborto, longitud_clave=len(r.clave_alice),
-            errores_clave_final=r.errores_clave_final,
-            bits_conocidos_eve=r.bits_conocidos_eve, mensaje_original=r.mensaje_original,
-            mensaje_cifrado_bits=cifrado, mensaje_descifrado=r.mensaje_descifrado)
+            bits_comparados=r.bits_comparados, diferencias_muestra=r.diferencias_muestra,
+            abortado=r.abortado, motivo_aborto=r.motivo_aborto,
+            longitud_clave=len(r.clave_alice), errores_clave_final=r.errores_clave_final,
+            bits_conocidos_eve=r.bits_conocidos_eve, fallos_eve=r.fallos_eve,
+            fallos_ruido=r.fallos_ruido, mensaje_original=r.mensaje_original,
+            mensaje_cifrado_bits=cifrado, mensaje_descifrado=r.mensaje_descifrado,
+            estado_cifrado=r.estado_cifrado, bits_mensaje=r.bits_mensaje)
 
     # ------------------------------------------------------------------
     # Eventos y persistencia
@@ -166,10 +181,19 @@ class GestorTrabajos:
             evento = {"tipo": tipo, "trabajo_id": self.trabajo_id,
                       "secuencia": self._secuencia, "datos": datos, "historial": False}
             self._historial.append(evento)
-            with open(self._ruta(self.trabajo_id), "a", encoding="utf-8") as archivo:
-                archivo.write(json.dumps(evento, ensure_ascii=True) + "\n")
-                archivo.flush()
+            self._guardar()
         self._al_emitir(evento)
+
+    def _guardar(self) -> None:
+        """Escribe el trabajo completo como JSON valido, de forma atomica (temporal + replace)."""
+        ruta = self._ruta(self.trabajo_id)
+        documento = {"version": 1, "trabajo_id": self.trabajo_id, "estado": self.estado,
+                     "parametros": self.parametros, "configuracion": self.configuracion(),
+                     "eventos": self._historial}
+        temporal = ruta + ".tmp"
+        with open(temporal, "w", encoding="utf-8") as archivo:
+            json.dump(documento, archivo, ensure_ascii=True)
+        os.replace(temporal, ruta)
 
     def _ruta(self, trabajo_id: Optional[str]) -> str:
         return os.path.join(self.directorio, f"trabajo_{trabajo_id}.json")
@@ -185,29 +209,23 @@ class GestorTrabajos:
             os.remove(os.path.join(self.directorio, nombre))
 
     def _cargar_ultimo(self) -> None:
-        """Recarga el ultimo trabajo guardado; si quedo a medias lo marca como fallido."""
-        archivos = self._archivos()
-        if not archivos:
+        """Recarga el ultimo trabajo legible; si quedo en ejecucion lo marca como fallido."""
+        for nombre in reversed(self._archivos()):
+            try:
+                with open(os.path.join(self.directorio, nombre), encoding="utf-8") as f:
+                    doc = json.load(f)
+                eventos = doc["eventos"]
+                if not eventos:
+                    continue
+            except (json.JSONDecodeError, KeyError, OSError):
+                continue  # archivo danado: se prueba con el anterior
+            self._historial = eventos
+            self.trabajo_id = doc["trabajo_id"]
+            self._secuencia = eventos[-1]["secuencia"]
+            self.parametros = doc.get("parametros")
+            self.estado = doc.get("estado", "fallido")
+            if self.estado == "ejecutando":
+                self._emitir("trabajo_fallido",
+                             {"error": "El servidor se reinicio durante el trabajo."},
+                             estado_final="fallido")
             return
-        eventos = []
-        with open(os.path.join(self.directorio, archivos[-1]), encoding="utf-8") as f:
-            for linea in f:
-                try:
-                    eventos.append(json.loads(linea))
-                except json.JSONDecodeError:
-                    break  # ultima linea truncada por un corte
-        if not eventos:
-            return
-        self._historial = eventos
-        self.trabajo_id = eventos[0]["trabajo_id"]
-        self._secuencia = eventos[-1]["secuencia"]
-        self.parametros = eventos[0]["datos"].get("parametros")
-        tipos = [e["tipo"] for e in eventos]
-        if "trabajo_fallido" in tipos:
-            self.estado = "fallido"
-        elif "resultado" in tipos:
-            self.estado = "abortado" if eventos[tipos.index("resultado")]["datos"]["abortado"] \
-                else "completado"
-        else:
-            self._emitir("trabajo_fallido", {"error": "El servidor se reinicio durante el trabajo."},
-                         estado_final="fallido")

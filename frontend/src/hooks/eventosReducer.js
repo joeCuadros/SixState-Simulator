@@ -20,6 +20,8 @@ function nuevaEjecucion(id) {
     nQubits: null,
     etapas: [],
     tablas: [],
+    configuracion: null,
+    traza: null,
     resultado: null,
     fallo: null,
     ultimaSec: 0,
@@ -40,12 +42,16 @@ function aplicarAEjecucion(run, ev) {
       copia.parametros = ev.datos.parametros;
       copia.mensaje = ev.datos.mensaje;
       copia.nQubits = ev.datos.n_qubits;
+      copia.configuracion = ev.datos.configuracion ?? null;
       break;
     case "etapa":
       copia.etapas = [...run.etapas, ev.datos.nombre];
       break;
     case "tabla":
       copia.tablas = [...run.tablas, ev.datos];
+      break;
+    case "traza":
+      copia.traza = ev.datos;
       break;
     case "resultado":
       copia.resultado = ev.datos;

@@ -119,6 +119,34 @@ class OperacionesCuanticas:
         return cls._backend_nombre
 
     @classmethod
+    def info_backend(cls) -> dict:
+        """
+        Describe el backend activo para la interfaz: si tiene ruido y cuanto.
+
+        error_lectura: error medio de medicion (probabilidad de leer el bit equivocado)
+        del dispositivo simulado; es la fuente principal de fallos por ruido cuando
+        Alice y Bob usan la misma base. None si no se pudo leer.
+        """
+        cls._cargar_entorno()
+        nombre = cls._backend_nombre
+        info = {"modo": cls._modo, "nombre": nombre, "ruido": False,
+                "error_lectura": 0.0, "error_puerta_1q": 0.0}
+        if cls._modo == "real":
+            info.update(ruido=True, error_lectura=None, error_puerta_1q=None)
+        elif nombre.lower() != "aer":
+            info["ruido"] = True
+            try:
+                from statistics import mean
+                from qiskit_ibm_runtime import fake_provider
+                destino = getattr(fake_provider, nombre)().target
+                qubits = range(destino.num_qubits)
+                info["error_lectura"] = mean(destino["measure"][(q,)].error for q in qubits)
+                info["error_puerta_1q"] = mean(destino["sx"][(q,)].error for q in qubits)
+            except Exception:
+                info.update(error_lectura=None, error_puerta_1q=None)
+        return info
+
+    @classmethod
     def rng(cls) -> random.Random:
         """Generador aleatorio usado para las semillas de Qiskit y el ruido de canal."""
         return cls._rng

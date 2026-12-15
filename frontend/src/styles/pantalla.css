@@ -38,6 +38,12 @@
   min-width: 0;
 }
 
+.pantalla__lateral {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .pantalla__vacio {
   text-align: center;
   padding: 2.5rem 1rem;

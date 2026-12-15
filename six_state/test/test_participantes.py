@@ -22,10 +22,15 @@ def test_cifrado_y_descifrado():
     assert Bob(random.Random(0)).descifrar(cifrado, clave) == "Hola"
 
 
-# Cifrar con una clave mas corta que el mensaje debe lanzar ValueError.
-def test_clave_corta_falla():
+# Una clave corta se reutiliza ciclicamente y Bob la descifra igual; una clave vacia falla.
+def test_clave_corta_ciclica_y_vacia_falla():
+    clave = [1, 0, 1]
+    cifrado = Alice(random.Random(0)).cifrar("Hola", clave)
+    assert len(cifrado) == 32 and Bob(random.Random(0)).descifrar(cifrado, clave) == "Hola"
     with pytest.raises(ValueError):
-        Alice(random.Random(0)).cifrar("Hola", [0, 1])
+        Alice(random.Random(0)).cifrar("Hola", [])
+    with pytest.raises(ValueError):
+        Bob(random.Random(0)).descifrar([0, 1], [])
 
 
 # Alice genera exactamente n qubits, n bits y n bases.

@@ -14,7 +14,7 @@ Protocolo del WebSocket /ws (mensajes JSON, ver schemas.py):
     responde con un evento "error" y no se encola.
 
 Variables del .env que usa este modulo: SIXSTATE_API_HOST, SIXSTATE_API_PUERTO,
-SIXSTATE_DATOS_DIR y SIXSTATE_CORS_ORIGENES (mas las de six_state).
+SIXSTATE_DATOS_DIR, SIXSTATE_CORS_ORIGENES y SIXSTATE_MAX_FILAS_TABLA (mas las de six_state).
 """
 
 import asyncio
@@ -97,7 +97,10 @@ def crear_app(directorio_datos: Optional[str] = None) -> FastAPI:
     if directorio_datos is None:
         directorio_datos = os.path.join(RAIZ, os.environ.get("SIXSTATE_DATOS_DIR", "datos_backend"))
     difusor = Difusor()
-    gestor = GestorTrabajos(directorio_datos, difusor.desde_hilo)
+    # SIXSTATE_MAX_FILAS_TABLA: tope de filas por tabla; vacio o 0 = sin limite.
+    tope = os.environ.get("SIXSTATE_MAX_FILAS_TABLA", "").strip()
+    max_filas = int(tope) if tope.isdigit() and int(tope) > 0 else None
+    gestor = GestorTrabajos(directorio_datos, difusor.desde_hilo, max_filas)
 
     @asynccontextmanager
     async def ciclo_de_vida(app: FastAPI):

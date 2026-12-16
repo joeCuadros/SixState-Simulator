@@ -8,7 +8,7 @@ import csv, os, sys, time
 repo, backend, n, reps, salida = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 os.environ["SIXSTATE_MODO"] = "fake"
 os.environ["SIXSTATE_BACKEND"] = backend
-os.environ["SIXSTATE_SEMILLA"] = ""
+os.environ["SIXSTATE_SEMILLA"] = "1000"
 sys.path.insert(0, repo)
 from six_state.sixstate import SixState
 ESCENARIOS = [("sin_espia", 0.0), ("parcial", 0.25), ("parcial", 0.5), ("parcial", 0.75), ("total", 1.0)]

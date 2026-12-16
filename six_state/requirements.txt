@@ -1,5 +1,0 @@
-qiskit==2.6.3
-qiskit-aer==0.18.4
-qiskit-ibm-runtime==0.52.1
-# Solo para ejecutar las pruebas
-pytest==9.1.1
